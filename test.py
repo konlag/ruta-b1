@@ -9,8 +9,11 @@ with sync_playwright() as p:
  page.set_default_timeout(2000)
  page.goto((Path('web/index.html').resolve()).as_uri())
  ev=page.evaluate
- assert ev('bank.length===70 && bank.every(x=>x.options.length===3 && [0,1].every(i=>x.q[i] && x.options.every(v=>v[i]) && new Set(x.options.map(v=>v[i])).size===3))')
+ assert ev('bank.length===530 && bank.every(x=>x.options.length===3 && [0,1].every(i=>x.q[i] && x.options.every(v=>v[i]) && new Set(x.options.map(v=>v[i])).size===3))')
  page.screenshot(path='/tmp/ruta.png')
+ page.get_by_text("По темам",exact=False).first.click()
+ assert page.locator(".topic").count()==13
+ ev("home()")
  page.get_by_text('Тренировка',exact=False).first.click()
  page.locator('.opt').first.click()
  page.get_by_text('На русский').click()
@@ -25,6 +28,7 @@ with sync_playwright() as p:
  for score in [33,34]:
   ev('start(1)')
   assert ev('new Set(state.s.items.map(x=>x.id)).size===40')
+  assert ev("state.s.items.every(x=>bank[x.id].ref)")
   ev('for(let i=0;i<40;i++){pick(i<'+str(score)+'?0:1);if(document.querySelector(".ok"))throw Error("feedback");move(1)}')
   assert ('Экзамен сдан' in page.inner_text('main'))==(score==34)
  ev('start(1);state.s.end=Date.now()-1;save()')
@@ -32,3 +36,33 @@ with sync_playwright() as p:
  assert ev('state.last.timeout && errors().length>=40')
  assert not errors,errors
  print('PASS')
+ assert ev('pool.length===460 && topics.flatMap(t=>t.list).length===530')
+ assert ev('bank.slice(70).every((q,i)=>q.ref===i+1 && q.page>=1 && q.page<=153)')
+ assert ev('Object.keys(pictures).length===275')
+ assert ev("""async ()=>{
+   for(let i of ids){
+    state.s={exam:false,items:[{id:i,order:[0,1,2],pick:null}],pos:0}
+    for(ru of [0,1]){
+     question()
+     let img=document.querySelector('.scene')
+     if(img){await img.decode();if(!img.naturalWidth)return false}
+     if(!!img!==!!pictures[i-70]||document.querySelectorAll('.opt').length!==3||document.documentElement.scrollWidth>360)throw Error('render '+i)
+    }
+   }
+   return true
+ }""")
+ ev('ru=1;state.s.items[0].id=265;question();enlarge()')
+ assert page.locator('.zoom img').count()==1
+ page.locator('.zoom button').click()
+ assert not errors,errors
+ print('PASS: 530 tasks x 2 languages, media and zoom')
+ ev('state.s=null;start(0,12)')
+ assert ev('state.s.items.every(x=>!bank[x.id].ref)')
+ ev('state.s=null;start(0,11)')
+ assert ev('state.s.items.every(x=>bank[x.id].ref>=407)')
+ ev('state.s.items[0]={id:167,order:[1,2,0],pick:null};pick(0);ru=1;question()')
+ assert '29/2024' in page.inner_text('main')
+ page.screenshot(path='/tmp/feedback.jpg',full_page=True)
+ ev('state.s=null;home()')
+ page.screenshot(path='/tmp/home.jpg',full_page=True)
+ print('PASS: topics, exam pool and translated notes')

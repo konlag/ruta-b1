@@ -3,7 +3,7 @@ const bank = `
 72|En una calle común de CABA sin otra señal, ¿cuál es la máxima para un auto?|Какой общий предел скорости для легковой машины на обычной улице CABA без особых знаков?|40|60|30
 72|¿Qué máxima general rige en una avenida de CABA sin señal especial?|Какой общий предел действует на проспекте CABA без особых знаков?|60|50|70
 72|¿Cuál es el límite general en un pasaje de CABA?|Каков общий предел в узком проезде (pasaje) в CABA?|20|30|40
-72|En una autopista de CABA, ¿qué máxima general corresponde a un auto sin otra indicación?|Каков общий предел для легкового авто на автомагистрали CABA при отсутствии других указаний?|100|120|130
+72|En la autopista Illia de CABA, ¿qué máxima corresponde a un auto sin otra indicación?|Каков предел для легкового авто на автомагистрали Illia в CABA без особых знаков?|100|120|130
 73|Según la Ley Nacional, ¿qué máxima general tiene un auto en una ruta rural convencional?|Каков федеральный предел для легкового авто на обычной загородной дороге?|110|100|130
 73|Fuera de la ciudad, ¿qué máxima general fija la ley nacional para autos en semiautopista?|Каков федеральный предел для легковых авто на загородной дороге типа semiautopista?|120|110|130
 73|¿Qué máxima general fija la ley nacional para autos en autopista rural?|Каков федеральный предел для легковой машины на загородной автомагистрали?|130|110|100

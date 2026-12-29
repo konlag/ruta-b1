@@ -1,5 +1,28 @@
 const root=document.querySelector('main'), ids=bank.map((_,i)=>i)
 const state=JSON.parse(localStorage.getItem('ruta1')||'null')||{counts:{},history:[],s:null}
+const pool=ids.filter(i=>bank[i].ref)
+const topics=[
+ [1,16,'Безопасность на дороге'],[17,74,'Город, пешеходы и велосипеды'],
+ [75,114,'ДТП, документы и техосмотр'],[115,154,'Внимание, алкоголь и усталость'],
+ [155,188,'Сигналы и разметка'],[189,248,'Приоритет и манёвры'],
+ [249,285,'Скорость и дистанция'],[286,311,'Парковка и остановка'],
+ [312,329,'Световые сигналы'],[330,359,'Погода и сложные ситуации'],
+ [360,406,'Автомобиль и пассажиры'],[407,460,'Дорожные знаки']
+].map(([lo,hi,name])=>({name,list:pool.filter(i=>bank[i].ref>=lo&&bank[i].ref<=hi)}))
+topics.push({name:'Дополнительные вопросы по пособию',list:ids.filter(i=>!bank[i].ref)})
+function topicMenu(){
+ show(btn('← Главная','home()','chip')+'<h1>Выберите тему</h1><small>Пройдено вопросов по каждой теме</small>'+
+ topics.map(({list,name},i)=>btn('<span>'+name+'</span><small>'+list.filter(k=>state.counts[k]).length+' / '+list.length+'</small>','start(0,'+i+')','topic')).join(''))
+}
+function enlarge(){
+ if(document.querySelector('.zoom'))return
+ let box=document.createElement('div')
+ box.className='zoom'
+ box.appendChild(document.querySelector('.scene').cloneNode())
+ box.insertAdjacentHTML('beforeend',btn(ru?'Закрыть':'Cerrar','this.parentNode.remove()','chip'))
+ box.onclick=()=>box.remove()
+ root.appendChild(box)
+}
 let ru=0,review=false
 function save(){localStorage.setItem('ruta1',JSON.stringify(state))}
 function shuffled(a){
@@ -22,18 +45,19 @@ function home(){
  show(logo+`<section>${road}<small>Точность ответов</small><strong>${total?Math.round(100*hits/total)+'%':'—'}</strong><small>Пройдено ${rows.length} из ${bank.length}</small></section>`+
  (s?mode('Продолжить',s.exam?'Экзамен · время идёт':'Тренировка','resume()','go')+btn(s.exam?'Завершить экзамен':'Завершить тренировку','askEnd()'):
  mode('Тренировка','10 вопросов · с проверкой','start(0)','go')+
+ mode('По темам','460 заданий из сборника · ещё 70 по пособию','topicMenu()')+
  mode('Экзамен','40 вопросов · 45 минут · зачёт от 34','start(1)')+
  mode('Работа над ошибками',errors().length?'Осталось повторить · '+errors().length:'Ошибок пока нет','start(2)',errors().length?'':'disabled',!errors().length)+
  btn('Статистика <span></span> →','stats()'))+
- '<details><summary>О вопросах и источниках</summary><p>Буэнос-Айрес · CABA · B1. Учебные вопросы по пособию GCBA для четырёхколёсных автомобилей, не официальный банк билетов. Номера страниц относятся к PDF с обложкой. Для загородных дорог указан федеральный контекст. Местные правила могут отличаться.</p>Проверено 29.12.2026 · Версия 0.1.0<br>Данные сохраняются на устройстве.</details>')
+ '<details><summary>О вопросах и источниках</summary><p>Буэнос-Айрес · CABA · B1. Для экзамена и обычной тренировки используются 460 адаптаций заданий сборника Preguntas de examen, Categoría B (июнь 2019). Изменены формулировки, варианты и отдельные сюжеты с устаревшими данными. Источник иллюстраций — тот же PDF. Номера присвоены по порядку. В разделе тем доступны ещё 70 заданий по пособию GCBA. Это учебная база. Совпадение с действующим экзаменом не подтверждено. Для загородных дорог указан федеральный контекст. Местные правила могут отличаться.</p>29.12.2026 · Версия 0.2.0<br>Данные сохраняются на устройстве.</details>')
 }
-function start(type){
+function start(type,topic){
  if(state.s)return
- let list=shuffled(type===2?errors():ids)
+ let list=shuffled(type===2?errors():topic===undefined?pool:topics[topic].list)
  if(type===0)list.sort((a,b)=>(state.counts[a]?.n||0)-(state.counts[b]?.n||0))
  if(!list.length)return
  state.s={exam:type===1,end:type===1?Date.now()+2700000:0,pos:0,
- items:list.slice(0,[10,40,bank.length][type]).map(id=>({id,order:shuffled([0,1,2]),pick:null}))}
+ items:list.slice(0,[10,40,bank.length][type]).map(id=>({id,order:bank[id].ref && bank[id].options.some(o=>/^[A-F]$/.test(o[0]))?[0,1,2].sort((a,b)=>bank[id].options[a][0].localeCompare(bank[id].options[b][0])):shuffled([0,1,2]),pick:null}))}
  resume()
 }
 function resume(){ru=0;review=false;save();question()}
@@ -77,12 +101,14 @@ function question(){
  show(`<header>${btn('← '+t('Volver','Назад'),review?'result()':'home()','chip')}${btn(t('На русский','Español'),'ru=1-ru;question()','chip')}</header>
  <div class="row"><b>${title}</b><span id="clock"></span>${s.pos+1} / ${s.items.length}</div>
  <progress value="${s.pos+1}" max="${s.items.length}"></progress>
- <h2>${data.q[ru]}</h2>${data.shape?'<svg class="sign" viewBox="0 0 100 100">'+data.shape+'</svg>':''}`+
+ ${data.ref?'<div class="ref">B · № '+data.ref+'</div>':''}
+ <h2>${data.q[ru]}</h2>
+ ${pictures[data.ref-1]?'<img class="scene" onclick="enlarge()" alt="'+t('Ampliar imagen','Увеличить изображение')+'" src="data:image/webp;base64,'+pictures[data.ref-1]+'">':''}${data.shape?'<svg class="sign" viewBox="0 0 100 100">'+data.shape+'</svg>':''}`+
  item.order.map((v,i)=>{
   const cls=feedback&&v===0?'ok':item.pick===v?(feedback?'bad':'picked'):''
-  return btn('<i>'+(cls==='ok'?'✓':cls==='bad'?'×':"ABC"[i])+'</i><span>'+data.options[v][ru]+'</span>','pick('+v+')','opt '+cls,feedback)
+  return btn('<i>'+(cls==='ok'?'✓':cls==='bad'?'×':"123"[i])+'</i><span>'+data.options[v][ru]+'</span>','pick('+v+')','opt '+cls,feedback)
  }).join('')+
- (feedback?`<p><b>${!answered?t('Sin respuesta','Нет ответа'):item.pick===0?t('Correcto','Верно'):t('Incorrecto','Ошибка')}</b><small>${t('Manual GCBA · página PDF','Пособие GCBA · страница PDF')} ${data.page}</small></p>`:'')+
+ (feedback?`<p><b>${!answered?t('Sin respuesta','Нет ответа'):item.pick===0?t('Correcto','Верно'):t('Incorrecto','Ошибка')}</b><small>${data.ref?t('Adaptación · B 2019 · pág.','Адаптация · B 2019 · стр.'):t('Manual GCBA · página PDF','Пособие GCBA · страница PDF')} ${data.page}</small></p>${data.note?data.note[ru]:""}`:'')+
  '<div class="row">'+((s.exam||review)&&s.pos?btn('←','move(-1)','chip'):'')+
  btn(last?t('Ver resultado','К результату'):t('Siguiente →','Далее →'),'move(1)','go',!review&&!answered)+'</div>')
  tick()
