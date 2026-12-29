@@ -49,7 +49,7 @@ function home(){
  mode('Экзамен','40 вопросов · 45 минут · зачёт от 34','start(1)')+
  mode('Работа над ошибками',errors().length?'Осталось повторить · '+errors().length:'Ошибок пока нет','start(2)',errors().length?'':'disabled',!errors().length)+
  btn('Статистика <span></span> →','stats()'))+
- '<details><summary>О вопросах и источниках</summary><p>Буэнос-Айрес · CABA · B1. Для экзамена и обычной тренировки используются 460 адаптаций заданий сборника Preguntas de examen, Categoría B (июнь 2019). Изменены формулировки, варианты и отдельные сюжеты с устаревшими данными. Источник иллюстраций — тот же PDF. Номера присвоены по порядку. В разделе тем доступны ещё 70 заданий по пособию GCBA. Это учебная база. Совпадение с действующим экзаменом не подтверждено. Для загородных дорог указан федеральный контекст. Местные правила могут отличаться.</p>29.12.2026 · Версия 0.2.0<br>Данные сохраняются на устройстве.</details>')
+ '<details><summary>О вопросах и источниках</summary><p>Буэнос-Айрес · CABA · B1. Для экзамена и обычной тренировки используются 460 адаптаций заданий сборника Preguntas de examen, Categoría B (июнь 2019). Изменены формулировки, варианты и отдельные сюжеты с устаревшими данными. Источник иллюстраций — тот же PDF. Номера присвоены по порядку. В разделе тем доступны ещё 70 заданий по пособию GCBA. Это учебная база. Совпадение с действующим экзаменом не подтверждено. Для загородных дорог указан федеральный контекст. Местные правила могут отличаться.</p>29.12.2026 · Версия 0.2.1<br>Данные сохраняются на устройстве.</details>')
 }
 function start(type,topic){
  if(state.s)return
@@ -92,13 +92,21 @@ function move(d){
  if(s.pos+d===s.items.length)return review?result():finish(false)
  s.pos+=d;ru=0;save();question()
 }
+function toggleTranslation(){
+ if(expired())return
+ ru=1-ru
+ question()
+ const heading=root.querySelector('h2')
+ if(heading && root.scrollHeight>window.innerHeight)
+  heading.scrollIntoView({block:'start'})
+}
 function question(){
  if(expired())return
  const s=review?state.last:state.s, item=s.items[s.pos], data=bank[item.id]
  const t=(es,r)=>ru?r:es, answered=item.pick!==null,feedback=review||(!s.exam&&answered)
  const last=s.pos===s.items.length-1
  let title=review?t('Repaso','Разбор'):s.exam?t('Examen','Экзамен'):t('Práctica','Тренировка')
- show(`<header>${btn('← '+t('Volver','Назад'),review?'result()':'home()','chip')}${btn(t('На русский','Español'),'ru=1-ru;question()','chip')}</header>
+ show(`<header>${btn('← '+t('Volver','Назад'),review?'result()':'home()','chip')}</header>
  <div class="row"><b>${title}</b><span id="clock"></span>${s.pos+1} / ${s.items.length}</div>
  <progress value="${s.pos+1}" max="${s.items.length}"></progress>
  ${data.ref?'<div class="ref">B · № '+data.ref+'</div>':''}
@@ -108,6 +116,7 @@ function question(){
   const cls=feedback&&v===0?'ok':item.pick===v?(feedback?'bad':'picked'):''
   return btn('<i>'+(cls==='ok'?'✓':cls==='bad'?'×':"123"[i])+'</i><span>'+data.options[v][ru]+'</span>','pick('+v+')','opt '+cls,feedback)
  }).join('')+
+ btn(t('На русский','Español'),'toggleTranslation()','translate')+
  (feedback?`<p><b>${!answered?t('Sin respuesta','Нет ответа'):item.pick===0?t('Correcto','Верно'):t('Incorrecto','Ошибка')}</b><small>${data.ref?t('Adaptación · B 2019 · pág.','Адаптация · B 2019 · стр.'):t('Manual GCBA · página PDF','Пособие GCBA · страница PDF')} ${data.page}</small></p>${data.note?data.note[ru]:""}`:'')+
  '<div class="row">'+((s.exam||review)&&s.pos?btn('←','move(-1)','chip'):'')+
  btn(last?t('Ver resultado','К результату'):t('Siguiente →','Далее →'),'move(1)','go',!review&&!answered)+'</div>')

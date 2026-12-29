@@ -66,3 +66,21 @@ with sync_playwright() as p:
  ev('state.s=null;home()')
  page.screenshot(path='/tmp/home.jpg',full_page=True)
  print('PASS: topics, exam pool and translated notes')
+ for mode in ('start(0)','start(1)','review=true;state.last.pos=0;ru=0;question()'):
+  ev('state.s=null;'+mode)
+  assert ev("document.querySelector('.translate').previousElementSibling===document.querySelectorAll('.opt')[2]")
+  page.locator('.translate').click()
+  assert ev("ru===1 && document.querySelector('.translate').textContent==='Español'")
+  page.locator('.translate').click()
+  assert ev("ru===0")
+  if not ev('review'):
+   page.locator('.opt').first.click()
+   chosen=ev('state.s.items[0].pick')
+   page.locator('.translate').click()
+   assert ev('state.s.items[0].pick')==chosen
+   ev('move(1)')
+   assert ev('ru===0')
+ ev("review=false;state.s=null;start(0);state.s.items[0].id=265;question()")
+ page.screenshot(path='/tmp/quiz.png',full_page=True)
+ assert not errors,errors
+ print('PASS: translation placement, choice persistence, reset and review')

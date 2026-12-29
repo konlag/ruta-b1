@@ -1,0 +1,39 @@
+name: Publish Android release
+on:
+  push:
+    branches: [main]
+    paths: ['releases/v*.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("android/AndroidManifest.xml").getroot().get("{http://schemas.android.com/apk/res/android}versionName"))')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          notes="releases/$tag.md"
+          file="Ruta-B1-$version.apk"
+          cp apk/Ruta-B1-debug.apk "$file"
+          sha256sum "$file" > SHA256SUMS.txt
+          grep -Fq "$(cut -d' ' -f1 SHA256SUMS.txt)" "$notes"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs "$file" > signer.txt
+          grep -Fq '55a6bb5511448f7d6e1cbde22dc3dddba8241197c11fd43e401ff2d1d4d6a503' signer.txt
+          for src in web/*; do unzip -p "$file" "assets/${src##*/}" | cmp - "$src"; done
+          gh release create "$tag" "$file" SHA256SUMS.txt --target "$GITHUB_SHA" --title "Ruta B1 $version · Android" --notes-file "$notes"
+          gh release download "$tag" -p "$file" -D verify
+          cmp "$file" "verify/$file"
+          gh release view "$tag" --json url,assets
