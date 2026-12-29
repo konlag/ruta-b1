@@ -9,27 +9,28 @@ with sync_playwright() as p:
  page.set_default_timeout(2000)
  page.goto((Path('web/index.html').resolve()).as_uri())
  ev=page.evaluate
- assert ev('bank.length===530 && bank.every(x=>x.options.length===3 && [0,1].every(i=>x.q[i] && x.options.every(v=>v[i]) && new Set(x.options.map(v=>v[i])).size===3))')
+ assert ev('bank.length===530 && bank.every(x=>[2,3].includes(x.options.length) && [0,1].every(i=>x.q[i] && x.options.every(v=>v[i]) && new Set(x.options.map(v=>v[i])).size===x.options.length))')
  page.screenshot(path='/tmp/ruta.png')
  page.get_by_text("По темам",exact=False).first.click()
  assert page.locator(".topic").count()==13
  ev("home()")
  page.get_by_text('Тренировка',exact=False).first.click()
+ ev('state.s.items[0].id=70;state.s.items[0].order=orderFor(70);question()')
  page.locator('.opt').first.click()
  page.get_by_text('На русский').click()
  assert ev("document.querySelector('h2').textContent===bank[state.s.items[0].id].q[1]")
  page.reload()
  page.get_by_text('Продолжить',exact=False).click()
  assert page.locator('.ok').count()==1
- ev('move(1);pick(1);finish(false);start(2)')
+ ev('move(1);state.s.items[1]={id:70,order:[0,1],pick:null};pick(1);finish(false);start(2)')
  assert ev('state.s.items.length>0')
- ev('while(state.s){pick(0);move(1)}')
+ ev('while(state.s){pick(answer(state.s.items[state.s.pos].id));move(1)}')
  assert ev('errors().length===0')
  for score in [33,34]:
   ev('start(1)')
   assert ev('new Set(state.s.items.map(x=>x.id)).size===40')
-  assert ev("state.s.items.every(x=>bank[x.id].ref)")
-  ev('for(let i=0;i<40;i++){pick(i<'+str(score)+'?0:1);if(document.querySelector(".ok"))throw Error("feedback");move(1)}')
+  assert ev("state.s.items.every(x=>bank[x.id].ref&&answer(x.id)!==null)")
+  ev('for(let i=0;i<40;i++){let k=answer(state.s.items[i].id);pick(i<'+str(score)+'?k:(k+1)%2);if(document.querySelector(".ok"))throw Error("feedback");move(1)}')
   assert ('Экзамен сдан' in page.inner_text('main'))==(score==34)
  ev('start(1);state.s.end=Date.now()-1;save()')
  page.reload()
@@ -41,17 +42,19 @@ with sync_playwright() as p:
  assert ev('Object.keys(pictures).length===275')
  assert ev("""async ()=>{
    for(let i of ids){
-    state.s={exam:false,items:[{id:i,order:[0,1,2],pick:null}],pos:0}
+    state.s={exam:false,items:[{id:i,order:orderFor(i),pick:null}],pos:0}
     for(ru of [0,1]){
      question()
+     if(document.querySelector('h2').textContent!==bank[i].q[ru]||
+       [...document.querySelectorAll('.opt span')].some((el,k)=>el.textContent!==bank[i].options[k][ru]))throw Error('text mismatch '+i)
      let img=document.querySelector('.scene')
      if(img){await img.decode();if(!img.naturalWidth)return false}
-     if(!!img!==!!pictures[i-70]||document.querySelectorAll('.opt').length!==3||document.documentElement.scrollWidth>360)throw Error('render '+i)
+     if(!!img!==!!pictures[i-70]||document.querySelectorAll('.opt').length!==bank[i].options.length||document.documentElement.scrollWidth>360)throw Error('render '+i)
     }
    }
    return true
  }""")
- ev('ru=1;state.s.items[0].id=265;question();enlarge()')
+ ev('ru=1;state.s.items[0]={id:265,order:orderFor(265),pick:null};question();enlarge()')
  assert page.locator('.zoom img').count()==1
  page.locator('.zoom button').click()
  assert not errors,errors
@@ -60,7 +63,7 @@ with sync_playwright() as p:
  assert ev('state.s.items.every(x=>!bank[x.id].ref)')
  ev('state.s=null;start(0,11)')
  assert ev('state.s.items.every(x=>bank[x.id].ref>=407)')
- ev('state.s.items[0]={id:167,order:[1,2,0],pick:null};pick(0);ru=1;question()')
+ ev('state.s.items[0]={id:167,order:orderFor(167),pick:null};pick(0);ru=1;question()')
  assert '29/2024' in page.inner_text('main')
  page.screenshot(path='/tmp/feedback.jpg',full_page=True)
  ev('state.s=null;home()')
@@ -80,7 +83,36 @@ with sync_playwright() as p:
    assert ev('state.s.items[0].pick')==chosen
    ev('move(1)')
    assert ev('ru===0')
- ev("review=false;state.s=null;start(0);state.s.items[0].id=265;question()")
+ ev("review=false;state.s=null;start(0);state.s.items[0]={id:265,order:orderFor(265),pick:null};question()")
  page.screenshot(path='/tmp/quiz.png',full_page=True)
  assert not errors,errors
  print('PASS: translation placement, choice persistence, reset and review')
+ ev("state.s=null;topicMenu()")
+ page.locator('#number').fill('385')
+ page.get_by_text('Открыть',exact=True).click()
+ assert page.locator('.opt').count()==2
+ page.locator('.opt').first.click()
+ assert page.locator('.ok,.bad').count()==0
+ ev('move(1)')
+ assert ev('state.last.graded===0 && !errors().includes(454)')
+ for n,terminal in [(182,'c.'),(446,'D.')]:
+  ev('topicMenu()')
+  page.locator('#number').fill(str(n))
+  page.get_by_text('Открыть',exact=True).click()
+  assert page.locator('.opt').last.text_content().startswith(terminal)
+  page.screenshot(path=f'/tmp/q{n}.png',full_page=True)
+  ev('pick(0);move(1)')
+ assert ev("""()=>{
+  for(const id of pool){
+   const row=bank[id]
+   for(const pick of orderFor(id)){
+    state.s={exam:false,items:[{id,order:orderFor(id),pick}],pos:0}
+    question()
+    const el=[...document.querySelectorAll('.opt')]
+    if(el.findIndex(x=>x.classList.contains('ok'))!==(row.key??-1))throw Error('key '+row.ref)
+   }
+  }
+  return true
+ }""")
+ assert not errors,errors
+ print('PASS: source numbering, literal text, marks and all 1311 answer positions')

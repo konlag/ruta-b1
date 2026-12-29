@@ -1,5 +1,15 @@
 const root=document.querySelector('main'), ids=bank.map((_,i)=>i)
-const state=JSON.parse(localStorage.getItem('ruta1')||'null')||{counts:{},history:[],s:null}
+// Old attempts refer to different prompts and shuffled answer indexes.
+const previous=JSON.parse(localStorage.getItem('ruta1')||'null')
+const state=JSON.parse(localStorage.getItem('ruta-pdf-2019')||'null')||{
+ counts:Object.fromEntries(Object.entries(previous?.counts||{}).filter(([id])=>!bank[id]?.ref)),
+ history:[],s:null
+}
+const answer=id=>bank[id].ref?bank[id].key:0
+const correct=item=>answer(item.id)!==null && item.pick===answer(item.id)
+const orderFor=id=>bank[id].options.map((_,i)=>i)
+const escapeText=str=>str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+
 const pool=ids.filter(i=>bank[i].ref)
 const topics=[
  [1,16,'Безопасность на дороге'],[17,74,'Город, пешеходы и велосипеды'],
@@ -10,8 +20,16 @@ const topics=[
  [360,406,'Автомобиль и пассажиры'],[407,460,'Дорожные знаки']
 ].map(([lo,hi,name])=>({name,list:pool.filter(i=>bank[i].ref>=lo&&bank[i].ref<=hi)}))
 topics.push({name:'Дополнительные вопросы по пособию',list:ids.filter(i=>!bank[i].ref)})
+function byNumber(){
+ const input=document.getElementById('number')
+ if(!input.reportValidity())return
+ const id=pool[input.valueAsNumber-1]
+ if(id===undefined||state.s)return
+ state.s={exam:false,end:0,pos:0,items:[{id,order:orderFor(id),pick:null}]}
+ resume()
+}
 function topicMenu(){
- show(btn('← Главная','home()','chip')+'<h1>Выберите тему</h1><small>Пройдено вопросов по каждой теме</small>'+
+ show(btn('← Главная','home()','chip')+'<h1>Выберите тему</h1><form class="row" onsubmit="byNumber();return false"><input aria-label="Номер вопроса" id="number" placeholder="№ 1–460" required min="1" max="460" type="number" inputmode="numeric"><button class="chip">Открыть</button></form><small>Пройдено вопросов по каждой теме</small>'+
  topics.map(({list,name},i)=>btn('<span>'+name+'</span><small>'+list.filter(k=>state.counts[k]).length+' / '+list.length+'</small>','start(0,'+i+')','topic')).join(''))
 }
 function enlarge(){
@@ -24,7 +42,7 @@ function enlarge(){
  root.appendChild(box)
 }
 let ru=0,review=false
-function save(){localStorage.setItem('ruta1',JSON.stringify(state))}
+function save(){localStorage.setItem('ruta-pdf-2019',JSON.stringify(state))}
 function shuffled(a){
  a=a.slice()
  for(let i=a.length-1;i>0;i--){
@@ -44,26 +62,28 @@ function home(){
  const rows=Object.values(state.counts),total=rows.reduce((n,x)=>n+x.n,0),hits=rows.reduce((n,x)=>n+x.ok,0)
  show(logo+`<section>${road}<small>Точность ответов</small><strong>${total?Math.round(100*hits/total)+'%':'—'}</strong><small>Пройдено ${rows.length} из ${bank.length}</small></section>`+
  (s?mode('Продолжить',s.exam?'Экзамен · время идёт':'Тренировка','resume()','go')+btn(s.exam?'Завершить экзамен':'Завершить тренировку','askEnd()'):
- mode('Тренировка','10 вопросов · с проверкой','start(0)','go')+
- mode('По темам','460 заданий из сборника · ещё 70 по пособию','topicMenu()')+
- mode('Экзамен','40 вопросов · 45 минут · зачёт от 34','start(1)')+
+ mode('Тренировка','10 вопросов · оригинал CABA 2019','start(0)','go')+
+ mode('По темам','По номеру, по разделам или по пособию','topicMenu()')+
+ mode('Экзамен','Архив 2019 · 40 вопросов · 45 минут · от 34','start(1)')+
  mode('Работа над ошибками',errors().length?'Осталось повторить · '+errors().length:'Ошибок пока нет','start(2)',errors().length?'':'disabled',!errors().length)+
  btn('Статистика <span></span> →','stats()'))+
- '<details><summary>О вопросах и источниках</summary><p>Буэнос-Айрес · CABA · B1. Для экзамена и обычной тренировки используются 460 адаптаций заданий сборника Preguntas de examen, Categoría B (июнь 2019). Изменены формулировки, варианты и отдельные сюжеты с устаревшими данными. Источник иллюстраций — тот же PDF. Номера присвоены по порядку. В разделе тем доступны ещё 70 заданий по пособию GCBA. Это учебная база. Совпадение с действующим экзаменом не подтверждено. Для загородных дорог указан федеральный контекст. Местные правила могут отличаться.</p>29.12.2026 · Версия 0.2.1<br>Данные сохраняются на устройстве.</details>')
+ '<details><summary>О вопросах и источниках</summary><p>Буэнос-Айрес · CABA · B1. Испанские вопросы и варианты в тренировке и экзамене взяты из Preguntas de examen, Categoría B (июнь 2019). Ответы проверяются по архиву. Отдельные правила изменились. Перевод и комментарии отделены от оригинала. В № 385 отмечены оба варианта, оценка не выставляется. Источник иллюстраций — тот же PDF. Номера присвоены по порядку. В разделе тем доступны ещё 70 заданий по пособию GCBA. Это учебная база. Совпадение с действующим экзаменом не подтверждено. Для загородных дорог указан федеральный контекст. Местные правила могут отличаться.</p>29.12.2026 · Версия 0.3.0<br>Данные сохраняются на устройстве.</details>')
 }
 function start(type,topic){
  if(state.s)return
  let list=shuffled(type===2?errors():topic===undefined?pool:topics[topic].list)
+ if(type===1)list=list.filter(id=>answer(id)!==null)
  if(type===0)list.sort((a,b)=>(state.counts[a]?.n||0)-(state.counts[b]?.n||0))
  if(!list.length)return
  state.s={exam:type===1,end:type===1?Date.now()+2700000:0,pos:0,
- items:list.slice(0,[10,40,bank.length][type]).map(id=>({id,order:bank[id].ref && bank[id].options.some(o=>/^[A-F]$/.test(o[0]))?[0,1,2].sort((a,b)=>bank[id].options[a][0].localeCompare(bank[id].options[b][0])):shuffled([0,1,2]),pick:null}))}
+ items:list.slice(0,[10,40,bank.length][type]).map(id=>({id,order:bank[id].ref?orderFor(id):shuffled(orderFor(id)),pick:null}))}
  resume()
 }
 function resume(){ru=0;review=false;save();question()}
 function record(item){
  const c=state.counts[item.id]||(state.counts[item.id]={n:0,ok:0})
- c.n++;c.wrong=item.pick!==0
+ if(answer(item.id)===null){c.viewed=true;return}
+ c.n++;c.wrong=!correct(item)
  if(!c.wrong)c.ok++
 }
 function expired(){
@@ -109,15 +129,17 @@ function question(){
  show(`<header>${btn('← '+t('Volver','Назад'),review?'result()':'home()','chip')}</header>
  <div class="row"><b>${title}</b><span id="clock"></span>${s.pos+1} / ${s.items.length}</div>
  <progress value="${s.pos+1}" max="${s.items.length}"></progress>
- ${data.ref?'<div class="ref">B · № '+data.ref+'</div>':''}
- <h2>${data.q[ru]}</h2>
+ ${data.ref?'<div class="ref">'+t('Archivo 2019 · pág. ','Архив 2019 · стр. ')+data.page+' · № '+data.ref+'</div>':''}
+ <h2>${escapeText(data.q[ru])}</h2>
  ${pictures[data.ref-1]?'<img class="scene" onclick="enlarge()" alt="'+t('Ampliar imagen','Увеличить изображение')+'" src="data:image/webp;base64,'+pictures[data.ref-1]+'">':''}${data.shape?'<svg class="sign" viewBox="0 0 100 100">'+data.shape+'</svg>':''}`+
  item.order.map((v,i)=>{
-  const cls=feedback&&v===0?'ok':item.pick===v?(feedback?'bad':'picked'):''
-  return btn('<i>'+(cls==='ok'?'✓':cls==='bad'?'×':"123"[i])+'</i><span>'+data.options[v][ru]+'</span>','pick('+v+')','opt '+cls,feedback)
+  const cls=feedback&&v===answer(item.id)?'ok':item.pick===v?(feedback&&answer(item.id)!==null?'bad':'picked'):''
+  const mark=cls==='ok'?'✓':cls==='bad'?'×':''
+  const prefix=data.ref?(mark?'<i>'+mark+'</i>':''):'<i>'+(mark||'123'[i])+'</i>'
+  return btn(prefix+'<span>'+escapeText(data.options[v][ru])+'</span>','pick('+v+')','opt '+cls,feedback)
  }).join('')+
  btn(t('На русский','Español'),'toggleTranslation()','translate')+
- (feedback?`<p><b>${!answered?t('Sin respuesta','Нет ответа'):item.pick===0?t('Correcto','Верно'):t('Incorrecto','Ошибка')}</b><small>${data.ref?t('Adaptación · B 2019 · pág.','Адаптация · B 2019 · стр.'):t('Manual GCBA · página PDF','Пособие GCBA · страница PDF')} ${data.page}</small></p>${data.note?data.note[ru]:""}`:'')+
+ (feedback?`<p><b>${answer(item.id)===null?t('Sin puntaje','Без оценки'):!answered?t('Sin respuesta','Нет ответа'):correct(item)?t('Correcto','Верно'):t('Incorrecto','Ошибка')}</b><small>${data.ref?t('Clave del PDF de 2019 · pág.','По ключу PDF 2019 · стр.'):t('Manual GCBA · página PDF','Пособие GCBA · страница PDF')} ${data.page}</small></p>${data.note?'<aside>'+t('Nota de la aplicación','Комментарий приложения')+'<br>'+escapeText(data.note[ru])+'</aside>':""}`:'')+
  '<div class="row">'+((s.exam||review)&&s.pos?btn('←','move(-1)','chip'):'')+
  btn(last?t('Ver resultado','К результату'):t('Siguiente →','Далее →'),'move(1)','go',!review&&!answered)+'</div>')
  tick()
@@ -132,23 +154,24 @@ function finish(timeout){
  else s.items=s.items.filter(x=>x.pick!==null)
  state.s=null
  if(!s.items.length){save();return home()}
- s.score=s.items.filter(x=>x.pick===0).length
+ s.score=s.items.filter(correct).length
+ s.graded=s.items.filter(x=>answer(x.id)!==null).length
  s.timeout=timeout;s.pos=0;state.last=s
- state.history.unshift({date:Date.now(),exam:s.exam,score:s.score,n:s.items.length})
+ state.history.unshift({date:Date.now(),exam:s.exam,score:s.score,n:s.graded})
  save();result()
 }
 function result(){
  review=false
  const s=state.last
- show(logo+'<section><small>'+(s.timeout?'Время вышло · ':'')+(s.exam?(s.score>=34?'Экзамен сдан':'Экзамен не сдан'):'Тренировка завершена')+'</small><strong>'+s.score+' / '+s.items.length+'</strong>Правильных ответов</section>'+
+ show(logo+'<section><small>'+(s.timeout?'Время вышло · ':'')+(s.exam?(s.score>=34?'Экзамен сдан':'Экзамен не сдан'):'Тренировка завершена')+'</small><strong>'+(s.graded?s.score+' / '+s.graded:'Без оценки')+'</strong>'+(s.graded?'Правильных ответов':'')+(s.graded<s.items.length?'<small>№ 385 не учитывается</small>':'')+'</section>'+
  btn('Разобрать ответы','review=true;state.last.pos=0;ru=0;question()','go')+
  (errors().length?btn('Повторить все ошибки · '+errors().length,'start(2)'):'')+btn('На главную','home()'))
 }
 function stats(){
  const ex=state.history.filter(x=>x.exam)
  show(btn('← Главная','home()','chip')+'<h1>Статистика</h1><section><small>Сдано экзаменов</small><strong>'+ex.filter(x=>x.score>=34).length+' / '+ex.length+'</strong>Ошибок для повторения · '+errors().length+'</section>'+
- (state.last?btn('Разбор последней попытки','result()'):'Пока нет завершённых занятий.')+
- state.history.map(x=>`<article class="row"><span>${x.exam?'Экзамен':'Тренировка'}<small>${new Date(x.date).toLocaleString('ru-RU')}</small></span><b>${x.score} / ${x.n}</b></article>`).join(''))
+ (state.last?btn('Разбор последней попытки','result()'):(previous?'История прежних версий сохранена. Для оригинальных вопросов статистика ведётся отдельно.':'Пока нет завершённых занятий.'))+
+ [...state.history,...(previous?.history||[]).map(x=>({...x,legacy:true}))].map(x=>`<article class="row"><span>${x.legacy?'До обновления · ':''}${x.exam?'Экзамен':'Тренировка'}<small>${new Date(x.date).toLocaleString('ru-RU')}</small></span><b>${x.n?x.score+' / '+x.n:'—'}</b></article>`).join(''))
 }
 setInterval(tick,500)
 document.addEventListener('visibilitychange',tick)
