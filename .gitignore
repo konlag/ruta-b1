@@ -1,0 +1,5 @@
+out/
+*.jks
+*.keystore
+.DS_Store
+*.xcodeproj/
